@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mydeployapp
+  namespace: demo
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate #Canary BlueGreen
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: myapp
+  template:
+    metadata:
+      labels:
+        app: myapp
+    spec:
+      #nodeSelector:
+        #environment: demo
+      #affinity:
+        #nodeAffinity:
+          #requiredDuringSchedulingIgnoredDuringExecution:
+            #nodeSelectorTerms:
+            #  - matchExpressions:
+            #      - key: environment
+            #        operator: In
+            #        values: 
+            #          - demo
+          #preferredDuringSchedulingIgnoredDuringExecution:
+          #  - weight: 1
+          #    preference:
+          #      matchExpressions:
+          #        - key: environment
+          #          operator: In
+          #          values:
+          #            - demo
+      #tolerations:
+      #  - key: "key1"
+      #    operator: "Equal"
+      #    value: "value1"
+      #    effect: "NoSchedule"
+      #    tolerationSeconds: 300  #If NoExecute used in taint command and in effect
+      containers:
+        - name: myappcontainer
+          image: docker.io/sanjeevsekar18/eksdockerrepo:latest
+          imagePullPolicy: IfNotPresent #Always Never
+          volumeMounts:
+            - name: config-volumes
+              mountPath: /etc/config
+            - name: secret-volumes
+              mountPath: /etc/secret
+              readOnly: true
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "200m"
+              memory: "512Mi" 
+          #livenessProbe:
+          #  httpGet:
+          #    path: /health
+          #    port: 80
+          #  initialDelaySeconds: 5
+          #  periodSeconds: 3
+          #  failureThreshold: 3
+          #readinessProbe:
+          #  httpGet:
+          #    path: /ready
+          #    port: 80
+          #  initialDelaySeconds: 5
+          #  periodSeconds: 3
+          #  failureThreshold: 3
+          #startupProbe:
+          #  httpGet:
+          #    path: /health
+          #    port: 80
+          #  initialDelaySeconds: 10
+          #  periodSeconds: 5
+          #  failureThreshold: 30
+      volumes:
+        - name: config-volumes
+          configMap:
+            name: myconfigmap
+        - name: secret-volumes
+          secret:
+            secretName: mysecret
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  namespace: demo
+  labels:
+    app: nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.14.2
+        ports:
+        - containerPort: 80
